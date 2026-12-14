@@ -1,4 +1,5 @@
 module "vpc" {
+  #checkov:skip=CKV_TF_1:module du registry terraform, epingle par version (~> 6.0) et non par hash de commit
   source  = "terraform-aws-modules/vpc/aws"
   version = "~> 6.0"
 
@@ -15,6 +16,11 @@ module "vpc" {
 
   enable_dns_hostnames = true
   enable_dns_support   = true
+
+  # le sg par defaut du vpc bloque tout
+  manage_default_security_group  = true
+  default_security_group_ingress = []
+  default_security_group_egress  = []
 
   tags = {
     Project     = var.project
