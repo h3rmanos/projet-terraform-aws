@@ -7,3 +7,4 @@
 | 14/12 – Fiche 1 | Claude : erreurs (WSL, session Learner Lab expirée, nom de bucket pris) | Utiliser Git Bash, renouveler les clés, noms S3 uniques | Buckets renommés `heh-tfstate-dherman-<env>` |
 | 14/12 – Fiche 2 | Claude : concepts + composant network complet (backend, main, variables, tfvars, outputs), faute de temps | Module VPC, variables par env, outputs lus par application | Code relu ligne par ligne ; je refais le composant seul pour m'exercer |
 | 14/12 – Fiche 2 | Claude : module application (SG + EC2 + user data) et composant application dev, faute de temps | terraform_remote_state, templatefile, SG HTTP sans SSH | À relire ligne par ligne et refaire seul avant le jalon |
+| 14/12 – Fiche 3 | Claude : workflow CI complet (.github/workflows/ci.yml) à ma demande, faute de temps | matrice + max-parallel 1, id/outcome, continue-on-error + statut final, github-script, alls-green | À relire étape par étape ; je dois savoir expliquer chaque action au jalon |
