@@ -1,7 +1,3 @@
-# Composant network - environnement dev
-# Le state est stocké dans S3 (bucket de l'environnement, clé propre au composant).
-# Note : un bloc backend n'accepte pas de variables, les valeurs sont donc écrites ici.
-
 terraform {
   required_providers {
     aws = {
@@ -10,6 +6,7 @@ terraform {
     }
   }
 
+  # pas de variables possibles dans le backend
   backend "s3" {
     bucket  = "heh-tfstate-dherman-dev"
     key     = "network/terraform.tfstate"

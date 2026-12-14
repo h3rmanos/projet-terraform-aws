@@ -1,5 +1,3 @@
-# Valeurs de l'environnement dev (colonne dev du tableau des consignes)
-
 region             = "us-east-1"
 project            = "heh"
 env                = "dev"

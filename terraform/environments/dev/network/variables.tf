@@ -1,6 +1,3 @@
-# Déclaration des variables du composant network.
-# Les valeurs sont dans terraform.tfvars (une valeur par environnement).
-
 variable "region" {
   description = "Région AWS"
   type        = string

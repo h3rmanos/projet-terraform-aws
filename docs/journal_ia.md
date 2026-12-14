@@ -6,3 +6,4 @@
 | 14/12 – Fiche 1 | Claude : `.gitignore` et script `create_bucket.sh` | Ne pas ignorer les `.tfvars` d'environnement | Script lancé, buckets vérifiés (`aws s3 ls`) |
 | 14/12 – Fiche 1 | Claude : erreurs (WSL, session Learner Lab expirée, nom de bucket pris) | Utiliser Git Bash, renouveler les clés, noms S3 uniques | Buckets renommés `heh-tfstate-dherman-<env>` |
 | 14/12 – Fiche 2 | Claude : concepts + composant network complet (backend, main, variables, tfvars, outputs), faute de temps | Module VPC, variables par env, outputs lus par application | Code relu ligne par ligne ; je refais le composant seul pour m'exercer |
+| 14/12 – Fiche 2 | Claude : module application (SG + EC2 + user data) et composant application dev, faute de temps | terraform_remote_state, templatefile, SG HTTP sans SSH | À relire ligne par ligne et refaire seul avant le jalon |
