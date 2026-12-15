@@ -12,7 +12,7 @@ env:
   STATE_BUCKET: heh-tfstate-dherman-dev
 
 jobs:
-  ci:
+  build:
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -168,9 +168,9 @@ jobs:
             fi
           done
 
-  alls-green:
+  check:
     if: always()
-    needs: [ci]
+    needs: [build]
     runs-on: ubuntu-latest
     steps:
       - name: Resultat global
