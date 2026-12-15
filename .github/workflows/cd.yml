@@ -26,6 +26,8 @@ jobs:
         tf_dir:
           - terraform/environments/dev/network
           - terraform/environments/dev/application
+          - terraform/environments/staging/network
+          - terraform/environments/staging/application
     defaults:
       run:
         working-directory: ${{ matrix.tf_dir }}
@@ -87,7 +89,8 @@ jobs:
 
       # prod uniquement : pause jusqu'a l'approbation, avant l'apply
       - name: Approbation prod
-        if: contains(matrix.tf_dir, '/prod/')
+        # TEST TEMPORAIRE (fiche 4) : condition forcee sur dev pour tester la pause -> remettre '/prod/' apres
+        if: contains(matrix.tf_dir, '/dev/')
         uses: trstringer/manual-approval@v1
         timeout-minutes: 30
         with:
