@@ -89,8 +89,8 @@ jobs:
 
       # prod uniquement : pause jusqu'a l'approbation, avant l'apply
       - name: Approbation prod
-        # TEST TEMPORAIRE (fiche 4) : condition forcee sur dev pour tester la pause -> remettre '/prod/' apres
-        if: contains(matrix.tf_dir, '/dev/')
+        # approbation manuelle seulement pour la prod (teste sur dev le 15/12)
+        if: contains(matrix.tf_dir, '/prod/')
         uses: trstringer/manual-approval@v1
         timeout-minutes: 30
         with:
