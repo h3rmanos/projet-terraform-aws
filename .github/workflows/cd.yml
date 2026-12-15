@@ -1,0 +1,116 @@
+name: CD Terraform
+
+on:
+  push:
+    branches: [main]
+
+# moindre privilege : lire le code (checkout) + creer l'issue d'approbation
+permissions:
+  contents: read
+  issues: write
+
+# un seul deploiement a la fois (evite 2 apply en meme temps sur le meme state)
+concurrency:
+  group: cd-terraform
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    strategy:
+      # si network echoue, on ne deploie pas application
+      fail-fast: true
+      # network avant application
+      max-parallel: 1
+      matrix:
+        tf_dir:
+          - terraform/environments/dev/network
+          - terraform/environments/dev/application
+    defaults:
+      run:
+        working-directory: ${{ matrix.tf_dir }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v6
+
+      - name: Identifiants AWS
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
+          aws-region: us-east-1
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: "~1.17.0"
+          terraform_wrapper: false
+
+      - name: Terraform init
+        run: terraform init -input=false -no-color
+
+      # le plan est enregistre dans un fichier : c'est ce fichier qui sera applique
+      - name: Terraform plan
+        run: |
+          terraform plan -input=false -no-color -out=tfplan
+          terraform show -no-color tfplan > plan.txt
+
+      - name: Plan dans le resume
+        run: |
+          {
+            echo "## Plan : \`${{ matrix.tf_dir }}\`"
+            echo "Commit : \`${{ github.sha }}\` · run : ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            echo ""
+            echo "<details><summary>Terraform plan</summary>"
+            echo ""
+            echo '```'
+            cat plan.txt
+            echo '```'
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # nom d'artefact sans "/" (interdit dans les noms)
+      - name: Nom de l'artefact
+        id: art
+        run: echo "name=plan-$(echo '${{ matrix.tf_dir }}' | tr '/' '-')" >> "$GITHUB_OUTPUT"
+
+      - name: Sauvegarde du plan (artefact)
+        uses: actions/upload-artifact@v6
+        with:
+          name: ${{ steps.art.outputs.name }}
+          path: |
+            ${{ matrix.tf_dir }}/tfplan
+            ${{ matrix.tf_dir }}/plan.txt
+          retention-days: 30
+
+      # prod uniquement : pause jusqu'a l'approbation, avant l'apply
+      - name: Approbation prod
+        if: contains(matrix.tf_dir, '/prod/')
+        uses: trstringer/manual-approval@v1
+        timeout-minutes: 30
+        with:
+          secret: ${{ github.token }}
+          approvers: h3rmanos
+          minimum-approvals: 1
+          exclude-workflow-initiator-as-approver: false
+          issue-title: "Deploiement prod : ${{ matrix.tf_dir }}"
+          issue-body: |
+            Commit : ${{ github.sha }}
+            Run et plan (resume + artefact) : ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+            Repondre "approve" pour deployer ou "deny" pour refuser.
+
+
+      - name: Terraform apply (plan enregistre)
+        run: terraform apply -input=false -no-color tfplan
+
+      - name: Resultat dans le resume
+        run: |
+          {
+            echo "## Deploye : \`${{ matrix.tf_dir }}\`"
+            echo "Commit \`${{ github.sha }}\` deploye par ${{ github.actor }}"
+            echo '```'
+            terraform output -no-color
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
