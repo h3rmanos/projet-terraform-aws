@@ -18,3 +18,7 @@ L'état Terraform est stocké à distance dans un bucket S3 par environnement (r
 
 - `docs/journal_ia.md` : journal d'usage de l'IA
 - `docs/temps.md` : temps passé par fiche
+
+## Sources
+
+- Pipeline dynamique (fiche 5) inspiré de l'article « The only Terraform pipeline you will ever need » (Zencore, Medium) : https://medium.com/zencore/the-only-terraform-pipeline-you-will-ever-need-github-actions-for-multi-environment-deployments-a2cb25d72473 . L'article est écrit pour Google Cloud : seule l'idée (job de détection des dossiers modifiés + matrice dynamique) a été reprise et adaptée à ce projet (AWS, secrets du Learner Lab, ordre network puis application, approbation pour prod uniquement).

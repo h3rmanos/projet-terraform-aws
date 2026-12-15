@@ -4,10 +4,11 @@ on:
   push:
     branches: [main]
 
-# moindre privilege : lire le code (checkout) + creer l'issue d'approbation
+# moindre privilege : lire le code, creer l'issue d'approbation, lire le resultat des jobs network
 permissions:
   contents: read
   issues: write
+  actions: read
 
 # un seul deploiement a la fois (evite 2 apply en meme temps sur le meme state)
 concurrency:
@@ -15,103 +16,50 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  deploy:
+  # composants modifies par le merge : terraform/environments/<env>/<composant> avec des .tf
+  detect:
     runs-on: ubuntu-latest
-    strategy:
-      # si network echoue, on ne deploie pas application
-      fail-fast: true
-      # network avant application
-      max-parallel: 1
-      matrix:
-        tf_dir:
-          - terraform/environments/dev/network
-          - terraform/environments/dev/application
-          - terraform/environments/staging/network
-          - terraform/environments/staging/application
-    defaults:
-      run:
-        working-directory: ${{ matrix.tf_dir }}
-
+    outputs:
+      network: ${{ steps.liste.outputs.network }}
+      application: ${{ steps.liste.outputs.application }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
-
-      - name: Identifiants AWS
-        uses: aws-actions/configure-aws-credentials@v6
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
-          aws-session-token: ${{ secrets.AWS_SESSION_TOKEN }}
-          aws-region: us-east-1
+          fetch-depth: 0
 
-      - name: Setup Terraform
-        uses: hashicorp/setup-terraform@v4
-        with:
-          terraform_version: "~1.17.0"
-          terraform_wrapper: false
-
-      - name: Terraform init
-        run: terraform init -input=false -no-color
-
-      # le plan est enregistre dans un fichier : c'est ce fichier qui sera applique
-      - name: Terraform plan
+      - name: Composants modifies
+        id: liste
         run: |
-          terraform plan -input=false -no-color -out=tfplan
-          terraform show -no-color tfplan > plan.txt
+          MODIFS=$(git diff --name-only ${{ github.event.before }} ${{ github.sha }} | grep '^terraform/environments/' | cut -d/ -f3,4 | sort -u | while read d; do
+            if ls terraform/environments/$d/*.tf > /dev/null 2>&1; then echo "$d"; fi
+          done) || true
+          echo "$MODIFS"
+          echo "network=$(echo "$MODIFS" | grep '/network$' | jq -R -s -c 'split("\n") | map(select(. != ""))')" >> "$GITHUB_OUTPUT"
+          echo "application=$(echo "$MODIFS" | grep '/application$' | jq -R -s -c 'split("\n") | map(select(. != ""))')" >> "$GITHUB_OUTPUT"
 
-      - name: Plan dans le resume
-        run: |
-          {
-            echo "## Plan : \`${{ matrix.tf_dir }}\`"
-            echo "Commit : \`${{ github.sha }}\` · run : ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
-            echo ""
-            echo "<details><summary>Terraform plan</summary>"
-            echo ""
-            echo '```'
-            cat plan.txt
-            echo '```'
-            echo "</details>"
-          } >> "$GITHUB_STEP_SUMMARY"
+  # 1) les network
+  network:
+    needs: detect
+    if: needs.detect.outputs.network != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        composant: ${{ fromJson(needs.detect.outputs.network) }}
+    uses: ./.github/workflows/terraform-cd.yml
+    with:
+      composant: ${{ matrix.composant }}
+    secrets: inherit
 
-      # nom d'artefact sans "/" (interdit dans les noms)
-      - name: Nom de l'artefact
-        id: art
-        run: echo "name=plan-$(echo '${{ matrix.tf_dir }}' | tr '/' '-')" >> "$GITHUB_OUTPUT"
-
-      - name: Sauvegarde du plan (artefact)
-        uses: actions/upload-artifact@v6
-        with:
-          name: ${{ steps.art.outputs.name }}
-          path: |
-            ${{ matrix.tf_dir }}/tfplan
-            ${{ matrix.tf_dir }}/plan.txt
-          retention-days: 30
-
-      # pause avant l'apply, seulement pour la prod (teste sur dev le 15/12)
-      - name: Approbation prod
-        if: contains(matrix.tf_dir, '/prod/')
-        uses: trstringer/manual-approval@v1
-        timeout-minutes: 30
-        with:
-          secret: ${{ github.token }}
-          approvers: h3rmanos
-          minimum-approvals: 1
-          exclude-workflow-initiator-as-approver: false
-          issue-title: "Deploiement prod : ${{ matrix.tf_dir }}"
-          issue-body: |
-            Commit : ${{ github.sha }}
-            Run et plan (resume + artefact) : ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-            Repondre "approve" pour deployer ou "deny" pour refuser.
-
-      - name: Terraform apply (plan enregistre)
-        run: terraform apply -input=false -no-color tfplan
-
-      - name: Resultat dans le resume
-        run: |
-          {
-            echo "## Deploye : \`${{ matrix.tf_dir }}\`"
-            echo "Commit \`${{ github.sha }}\` deploye par ${{ github.actor }}"
-            echo '```'
-            terraform output -no-color
-            echo '```'
-          } >> "$GITHUB_STEP_SUMMARY"
+  # 2) puis les application
+  application:
+    needs: [detect, network]
+    if: always() && needs.detect.result == 'success' && needs.detect.outputs.application != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        composant: ${{ fromJson(needs.detect.outputs.application) }}
+    uses: ./.github/workflows/terraform-cd.yml
+    with:
+      composant: ${{ matrix.composant }}
+    secrets: inherit
