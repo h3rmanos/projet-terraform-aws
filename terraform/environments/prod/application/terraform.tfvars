@@ -1,0 +1,5 @@
+region        = "us-east-1"
+project       = "heh"
+env           = "prod"
+instance_type = "t3.medium"
+state_bucket  = "heh-tfstate-dherman-prod"
