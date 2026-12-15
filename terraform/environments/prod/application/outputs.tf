@@ -1,9 +1,0 @@
-output "public_dns" {
-  description = "Nom DNS public de l'instance"
-  value       = module.application.public_dns
-}
-
-output "url" {
-  description = "Adresse à ouvrir dans le navigateur"
-  value       = "http://${module.application.public_dns}"
-}
