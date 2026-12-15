@@ -87,9 +87,8 @@ jobs:
             ${{ matrix.tf_dir }}/plan.txt
           retention-days: 30
 
-      # prod uniquement : pause jusqu'a l'approbation, avant l'apply
+      # pause avant l'apply, seulement pour la prod (teste sur dev le 15/12)
       - name: Approbation prod
-        # approbation manuelle seulement pour la prod (teste sur dev le 15/12)
         if: contains(matrix.tf_dir, '/prod/')
         uses: trstringer/manual-approval@v1
         timeout-minutes: 30
@@ -103,7 +102,6 @@ jobs:
             Commit : ${{ github.sha }}
             Run et plan (resume + artefact) : ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
             Repondre "approve" pour deployer ou "deny" pour refuser.
-
 
       - name: Terraform apply (plan enregistre)
         run: terraform apply -input=false -no-color tfplan
