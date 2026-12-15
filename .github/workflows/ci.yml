@@ -110,7 +110,6 @@ jobs:
             const fs = require('fs');
             const dir = process.env.TF_DIR;
             const read = (f) => fs.existsSync(`${dir}/${f}`) ? fs.readFileSync(`${dir}/${f}`, 'utf8') : '';
-            const icon = (s) => s === 'success' ? '✅' : s === 'skipped' ? '⏭️' : '❌';
 
             let failed = '';
             const raw = read('checkov.json');
@@ -128,12 +127,12 @@ jobs:
 
             | Étape | Statut |
             |---|---|
-            | Format et style | ${icon(process.env.FMT)} ${process.env.FMT} |
-            | Initialisation | ${icon(process.env.INIT)} ${process.env.INIT} |
-            | Validation | ${icon(process.env.VALIDATE)} ${process.env.VALIDATE} |
-            | Checkov | ${icon(process.env.CHECKOV)} ${process.env.CHECKOV} |
-            | Infracost | ${icon(process.env.INFRACOST)} ${process.env.INFRACOST} |
-            | Plan | ${icon(process.env.PLAN)} ${process.env.PLAN || 'skipped'} |
+            | Format et style | ${process.env.FMT} |
+            | Initialisation | ${process.env.INIT} |
+            | Validation | ${process.env.VALIDATE} |
+            | Checkov | ${process.env.CHECKOV} |
+            | Infracost | ${process.env.INFRACOST} |
+            | Plan | ${process.env.PLAN || 'skipped'} |
 
             ${failed ? `### Règles Checkov en échec\n${failed}` : ''}
 
