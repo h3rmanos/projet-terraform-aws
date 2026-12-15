@@ -5,7 +5,7 @@ module "vpc" {
   version = "~> 6.0"
 
   name = "${var.project}-${var.env}"
-  cidr = var.vpc_cidr
+    cidr        =      var.vpc_cidr
 
   azs             = var.azs
   public_subnets  = var.public_subnets
