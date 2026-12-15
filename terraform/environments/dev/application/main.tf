@@ -1,3 +1,4 @@
+# test fiche 5
 # on recupere vpc et subnets depuis le state de network
 data "terraform_remote_state" "network" {
   backend = "s3"
