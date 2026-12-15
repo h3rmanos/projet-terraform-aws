@@ -15,6 +15,8 @@ resource "aws_security_group" "web" {
 
 # seulement http, pas de ssh
 resource "aws_vpc_security_group_ingress_rule" "http" {
+  #checkov:skip=CKV_AWS_260:serveur web public, http depuis internet impose par les consignes
+  description       = "HTTP depuis internet"
   security_group_id = aws_security_group.web.id
   cidr_ipv4         = "0.0.0.0/0"
   ip_protocol       = "tcp"
@@ -23,17 +25,31 @@ resource "aws_vpc_security_group_ingress_rule" "http" {
 }
 
 resource "aws_vpc_security_group_egress_rule" "all" {
+  description       = "Tout le trafic sortant"
   security_group_id = aws_security_group.web.id
   cidr_ipv4         = "0.0.0.0/0"
   ip_protocol       = "-1"
 }
 
 resource "aws_instance" "web" {
+  #checkov:skip=CKV_AWS_88:ip publique imposee par les consignes (acces http direct)
+  #checkov:skip=CKV_AWS_126:monitoring detaille payant, pas utile pour un env de cours
+  #checkov:skip=CKV2_AWS_41:pas d appel aws depuis l instance et creation de role iam impossible dans le learner lab
   ami                         = data.aws_ssm_parameter.al2023.value
   instance_type               = var.instance_type
   subnet_id                   = var.subnet_id
   vpc_security_group_ids      = [aws_security_group.web.id]
   associate_public_ip_address = true
+  ebs_optimized               = true
+
+  # imdsv2 obligatoire
+  metadata_options {
+    http_tokens = "required"
+  }
+
+  root_block_device {
+    encrypted = true
+  }
 
   user_data = templatefile("${path.module}/templates/user_data.sh.tpl", {
     project = var.project
