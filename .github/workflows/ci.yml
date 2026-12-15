@@ -59,20 +59,16 @@ jobs:
         run: terraform validate -no-color
         continue-on-error: true
 
-      # le plan d'application a besoin des outputs de network dans le state
+      # le plan d'application a besoin que network soit deja deploye
       - name: Network deploye ?
         id: netcheck
         run: |
-          DIR="${{ matrix.tf_dir }}"
-          ENV_NAME=$(echo "$DIR" | cut -d/ -f3)
-          BUCKET="heh-tfstate-dherman-$ENV_NAME"
-          if [[ "$DIR" != */application ]]; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          elif aws s3 cp "s3://$BUCKET/network/terraform.tfstate" - 2>/dev/null | jq -e '.outputs.vpc_id' > /dev/null; then
-            echo "ready=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "ready=false" >> "$GITHUB_OUTPUT"
+          ENV_NAME=$(echo "${{ matrix.tf_dir }}" | cut -d/ -f3)
+          READY=true
+          if [[ "${{ matrix.tf_dir }}" == */application ]]; then
+            aws s3 cp "s3://heh-tfstate-dherman-$ENV_NAME/network/terraform.tfstate" - 2>/dev/null | jq -e '.outputs.vpc_id' > /dev/null || READY=false
           fi
+          echo "ready=$READY" >> "$GITHUB_OUTPUT"
 
       - name: Terraform plan
         id: plan
@@ -86,7 +82,7 @@ jobs:
         id: checkov
         run: |
           pipx install checkov
-          checkov -d . --framework terraform --download-external-modules true --quiet -o json > checkov.json
+          checkov -d . --framework terraform --download-external-modules true --quiet --compact > checkov.txt
         continue-on-error: true
 
       - name: Setup Infracost
@@ -114,46 +110,23 @@ jobs:
           script: |
             const fs = require('fs');
             const dir = process.env.TF_DIR;
-            const read = (f) => fs.existsSync(`${dir}/${f}`) ? fs.readFileSync(`${dir}/${f}`, 'utf8') : '';
+            const lire = (f) => fs.existsSync(`${dir}/${f}`) ? fs.readFileSync(`${dir}/${f}`, 'utf8').slice(0, 30000) : 'rien';
+            const bloc = (titre, f) => `\n<details><summary>${titre}</summary>\n\n\`\`\`\n${lire(f)}\n\`\`\`\n</details>`;
 
-            let failed = '';
-            const raw = read('checkov.json');
-            if (raw) {
-              let res = JSON.parse(raw);
-              if (!Array.isArray(res)) res = [res];
-              const checks = res.flatMap(r => (r.results && r.results.failed_checks) || []);
-              failed = checks.map(c => `- \`${c.check_id}\` ${c.check_name} (${c.resource})`).join('\n');
-            }
-
-            const plan = read('plan.txt').slice(0, 50000);
-            const cost = read('infracost.txt').slice(0, 10000);
-
-            const body = `## \`${dir}\`
-
-            | Étape | Statut |
-            |---|---|
-            | Format et style | ${process.env.FMT} |
-            | Initialisation | ${process.env.INIT} |
-            | Validation | ${process.env.VALIDATE} |
-            | Checkov | ${process.env.CHECKOV} |
-            | Infracost | ${process.env.INFRACOST} |
-            | Plan | ${process.env.PLAN || 'skipped'} |
-
-            ${failed ? `### Règles Checkov en échec\n${failed}` : ''}
-
-            <details><summary>Estimation des coûts (Infracost)</summary>
-
-            \`\`\`
-            ${cost || 'pas de résultat'}
-            \`\`\`
-            </details>
-
-            <details><summary>Terraform plan</summary>
-
-            \`\`\`
-            ${plan || 'plan non généré (network pas encore déployé ou erreur)'}
-            \`\`\`
-            </details>`.replace(/^ {12}/gm, '');
+            const body = [
+              `## \`${dir}\``,
+              '| Etape | Statut |',
+              '|---|---|',
+              `| Format | ${process.env.FMT} |`,
+              `| Init | ${process.env.INIT} |`,
+              `| Validate | ${process.env.VALIDATE} |`,
+              `| Checkov | ${process.env.CHECKOV} |`,
+              `| Infracost | ${process.env.INFRACOST} |`,
+              `| Plan | ${process.env.PLAN || 'skipped'} |`,
+              bloc('Checkov', 'checkov.txt'),
+              bloc('Couts (Infracost)', 'infracost.txt'),
+              bloc('Terraform plan', 'plan.txt'),
+            ].join('\n');
 
             await github.rest.issues.createComment({
               owner: context.repo.owner,
@@ -162,16 +135,13 @@ jobs:
               body
             });
 
-      # le job passe en echec si le plan ou checkov a echoue (fiche 3, etape 11)
+      # le job echoue si le plan ou checkov a echoue
       - name: Verification finale
         if: always()
         run: |
-          for s in "${{ steps.plan.outcome }}" "${{ steps.checkov.outcome }}"; do
-            if [ "$s" = "failure" ]; then
-              echo "une etape a echoue"
-              exit 1
-            fi
-          done
+          if [ "${{ steps.plan.outcome }}" = "failure" ] || [ "${{ steps.checkov.outcome }}" = "failure" ]; then
+            exit 1
+          fi
 
   check:
     if: always()
