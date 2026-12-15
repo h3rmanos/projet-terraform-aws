@@ -8,9 +8,6 @@ permissions:
   contents: read
   pull-requests: write
 
-env:
-  STATE_BUCKET: heh-tfstate-dherman-dev
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,6 +19,8 @@ jobs:
         tf_dir:
           - terraform/environments/dev/network
           - terraform/environments/dev/application
+          - terraform/environments/staging/network
+          - terraform/environments/staging/application
     defaults:
       run:
         working-directory: ${{ matrix.tf_dir }}
@@ -64,9 +63,12 @@ jobs:
       - name: Network deploye ?
         id: netcheck
         run: |
-          if [ "${{ matrix.tf_dir }}" != "terraform/environments/dev/application" ]; then
+          DIR="${{ matrix.tf_dir }}"
+          ENV_NAME=$(echo "$DIR" | cut -d/ -f3)
+          BUCKET="heh-tfstate-dherman-$ENV_NAME"
+          if [[ "$DIR" != */application ]]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
-          elif aws s3 cp "s3://$STATE_BUCKET/network/terraform.tfstate" - 2>/dev/null | jq -e '.outputs.vpc_id' > /dev/null; then
+          elif aws s3 cp "s3://$BUCKET/network/terraform.tfstate" - 2>/dev/null | jq -e '.outputs.vpc_id' > /dev/null; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "ready=false" >> "$GITHUB_OUTPUT"

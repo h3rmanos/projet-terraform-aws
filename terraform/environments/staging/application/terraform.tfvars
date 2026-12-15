@@ -1,0 +1,5 @@
+region        = "us-east-1"
+project       = "heh"
+env           = "staging"
+instance_type = "t3.small"
+state_bucket  = "heh-tfstate-dherman-staging"
