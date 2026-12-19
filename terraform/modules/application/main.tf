@@ -24,6 +24,15 @@ resource "aws_vpc_security_group_ingress_rule" "http" {
   to_port           = 80
 }
 
+resource "aws_vpc_security_group_ingress_rule" "ssh" {
+  description       = "SSH depuis internet (test echec volontaire)"
+  security_group_id = aws_security_group.web.id
+  cidr_ipv4         = "0.0.0.0/0"
+  ip_protocol       = "tcp"
+  from_port         = 22
+  to_port           = 22
+}
+
 resource "aws_vpc_security_group_egress_rule" "all" {
   description       = "Tout le trafic sortant"
   security_group_id = aws_security_group.web.id
